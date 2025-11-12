@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gratt'Analyser - Analyseur de tickets FDJ</title>
+    <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <h1>🎰 Gratt'Analyser</h1>
+                <p class="tagline">Analyseur intelligent de tickets à gratter FDJ</p>
+            </div>
+            <nav class="nav">
+                <button class="nav-btn active" data-view="scanner">Scanner</button>
+                <button class="nav-btn" data-view="history">Historique</button>
+                <button class="nav-btn" data-view="stats">Statistiques</button>
+                <button class="nav-btn" data-view="help">Aide</button>
+            </nav>
+        </header>
+
+        <!-- Legal Notice -->
+        <div class="legal-notice">
+            <p>⚠️ <strong>Avertissement :</strong> Cet outil est à usage informatif et privé uniquement.
+            Il ne remplace pas la validation officielle FDJ. Aucune donnée d'identification (codes-barres, QR) n'est utilisée.</p>
+        </div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Scanner View -->
+            <section id="scanner-view" class="view active">
+                <div class="scanner-container">
+                    <div class="input-section">
+                        <h2>📸 Capturer votre ticket</h2>
+                        <div class="input-options">
+                            <button id="webcam-btn" class="btn btn-primary">
+                                <span class="icon">📷</span>
+                                Utiliser la webcam
+                            </button>
+                            <button id="upload-btn" class="btn btn-secondary">
+                                <span class="icon">📁</span>
+                                Charger une image
+                            </button>
+                            <input type="file" id="file-input" accept="image/*" style="display: none;">
+                        </div>
+                    </div>
+
+                    <!-- Video/Image Display -->
+                    <div class="media-container">
+                        <video id="video" autoplay playsinline style="display: none;"></video>
+                        <canvas id="canvas"></canvas>
+                        <div id="overlay" class="overlay">
+                            <div class="detection-box"></div>
+                            <p class="instruction">Placez le ticket dans le cadre</p>
+                        </div>
+                    </div>
+
+                    <!-- Capture Controls -->
+                    <div class="capture-controls" id="capture-controls" style="display: none;">
+                        <button id="capture-btn" class="btn btn-success">
+                            <span class="icon">📸</span>
+                            Capturer
+                        </button>
+                        <button id="stop-camera-btn" class="btn btn-danger">
+                            <span class="icon">⏹️</span>
+                            Arrêter la caméra
+                        </button>
+                    </div>
+
+                    <!-- Processing Status -->
+                    <div id="processing-status" class="processing-status" style="display: none;">
+                        <div class="spinner"></div>
+                        <p id="status-text">Analyse en cours...</p>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progress-fill"></div>
+                        </div>
+                    </div>
+
+                    <!-- Results Section -->
+                    <div id="results-section" class="results-section" style="display: none;">
+                        <h2>📊 Résultats de l'analyse</h2>
+
+                        <div class="result-card">
+                            <div class="result-header">
+                                <h3 id="game-type">Type de jeu détecté</h3>
+                                <span id="confidence-badge" class="badge"></span>
+                            </div>
+
+                            <div class="result-preview">
+                                <img id="processed-image" src="" alt="Image traitée">
+                                <div class="detection-overlay" id="detection-overlay"></div>
+                            </div>
+
+                            <div class="result-details">
+                                <div class="detail-item">
+                                    <span class="label">Statut :</span>
+                                    <span id="win-status" class="value"></span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="label">Gain estimé :</span>
+                                    <span id="win-amount" class="value amount"></span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="label">Prix du ticket :</span>
+                                    <span id="ticket-price" class="value"></span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="label">Rentabilité :</span>
+                                    <span id="profitability" class="value"></span>
+                                </div>
+                            </div>
+
+                            <div class="extracted-zones">
+                                <h4>Zones extraites</h4>
+                                <div id="zones-container" class="zones-grid"></div>
+                            </div>
+
+                            <div class="warnings" id="warnings-container" style="display: none;">
+                                <h4>⚠️ Avertissements</h4>
+                                <ul id="warnings-list"></ul>
+                            </div>
+
+                            <div class="result-actions">
+                                <button id="save-result-btn" class="btn btn-primary">
+                                    💾 Sauvegarder
+                                </button>
+                                <button id="new-scan-btn" class="btn btn-secondary">
+                                    🔄 Nouveau scan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- History View -->
+            <section id="history-view" class="view">
+                <h2>📜 Historique des scans</h2>
+                <div class="history-filters">
+                    <select id="filter-game-type">
+                        <option value="all">Tous les jeux</option>
+                        <option value="goal">Goal</option>
+                        <option value="mots-croises">Maxi Mots Croisés</option>
+                        <option value="cash">Cash</option>
+                    </select>
+                    <select id="filter-result">
+                        <option value="all">Tous les résultats</option>
+                        <option value="win">Gagnants</option>
+                        <option value="lose">Perdants</option>
+                    </select>
+                    <button id="clear-history-btn" class="btn btn-danger-outline">
+                        🗑️ Vider l'historique
+                    </button>
+                </div>
+                <div id="history-list" class="history-list">
+                    <p class="empty-state">Aucun ticket scanné pour le moment</p>
+                </div>
+            </section>
+
+            <!-- Statistics View -->
+            <section id="stats-view" class="view">
+                <h2>📈 Statistiques</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">🎫</div>
+                        <div class="stat-value" id="total-scans">0</div>
+                        <div class="stat-label">Tickets scannés</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🏆</div>
+                        <div class="stat-value" id="total-wins">0</div>
+                        <div class="stat-label">Tickets gagnants</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-value" id="total-amount">0€</div>
+                        <div class="stat-label">Total des gains</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-value" id="win-rate">0%</div>
+                        <div class="stat-label">Taux de réussite</div>
+                    </div>
+                </div>
+
+                <div class="stats-charts">
+                    <div class="chart-container">
+                        <h3>Répartition par type de jeu</h3>
+                        <canvas id="game-types-chart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3>Évolution des gains</h3>
+                        <canvas id="wins-timeline-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Help View -->
+            <section id="help-view" class="view">
+                <h2>❓ Aide et tutoriel</h2>
+
+                <div class="help-section">
+                    <h3>🎯 Comment utiliser l'application</h3>
+                    <ol class="help-steps">
+                        <li>
+                            <strong>Choisissez votre méthode de capture :</strong>
+                            <p>Utilisez la webcam en temps réel ou chargez une photo de votre ticket</p>
+                        </li>
+                        <li>
+                            <strong>Cadrez correctement votre ticket :</strong>
+                            <p>Assurez-vous que le ticket soit bien visible, bien éclairé et sans reflets</p>
+                        </li>
+                        <li>
+                            <strong>Capturez l'image :</strong>
+                            <p>L'application détectera automatiquement le type de jeu et le cadrage optimal</p>
+                        </li>
+                        <li>
+                            <strong>Attendez l'analyse :</strong>
+                            <p>L'IA va extraire les zones de jeu et déterminer si vous avez gagné</p>
+                        </li>
+                    </ol>
+                </div>
+
+                <div class="help-section">
+                    <h3>💡 Conseils pour une meilleure détection</h3>
+                    <ul class="help-tips">
+                        <li>✅ Assurez-vous que le ticket soit complètement gratté</li>
+                        <li>✅ Utilisez un éclairage uniforme sans ombres</li>
+                        <li>✅ Évitez les reflets sur la surface du ticket</li>
+                        <li>✅ Tenez le ticket à plat et bien droit</li>
+                        <li>✅ Assurez-vous que toutes les zones de jeu soient visibles</li>
+                        <li>❌ Évitez les photos floues ou de basse qualité</li>
+                        <li>❌ Ne pliez pas le ticket</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>🎮 Types de jeux supportés</h3>
+                    <div class="supported-games">
+                        <div class="game-card">
+                            <h4>⚽ Goal</h4>
+                            <p>Détection des montants autour des ballons et vérification des paires</p>
+                        </div>
+                        <div class="game-card">
+                            <h4>📝 Maxi Mots Croisés</h4>
+                            <p>OCR des lettres et validation des mots selon la grille FDJ</p>
+                        </div>
+                        <div class="game-card">
+                            <h4>💵 Cash</h4>
+                            <p>Extraction et comparaison des montants</p>
+                        </div>
+                        <div class="game-card">
+                            <h4>🎰 Autres jeux</h4>
+                            <p>Support progressif des autres formats FDJ</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="help-section legal-info">
+                    <h3>⚖️ Mentions légales et conformité</h3>
+                    <div class="legal-content">
+                        <p><strong>Usage strictement informatif :</strong> Cette application est un outil d'aide à la lecture visuelle des tickets à gratter. Elle ne remplace en aucun cas la validation officielle FDJ.</p>
+
+                        <p><strong>Respect de la vie privée :</strong> Aucune donnée n'est envoyée sur internet. Toutes les analyses sont effectuées localement dans votre navigateur.</p>
+
+                        <p><strong>Données non utilisées :</strong> L'application ne lit ni ne stocke les codes-barres, QR codes ou numéros d'identification réservés à la FDJ.</p>
+
+                        <p><strong>Validation officielle :</strong> Pour valider officiellement un gain, présentez votre ticket chez un buraliste agréé FDJ.</p>
+
+                        <p><strong>Fiabilité :</strong> L'analyse automatique peut comporter des erreurs. En cas de doute, vérifiez manuellement votre ticket.</p>
+                    </div>
+                </div>
+
+                <div class="help-section">
+                    <h3>🔧 Technologies utilisées</h3>
+                    <ul class="tech-list">
+                        <li><strong>OpenCV.js :</strong> Vision par ordinateur pour la détection et le cadrage</li>
+                        <li><strong>Tesseract.js :</strong> OCR pour la reconnaissance de texte et chiffres</li>
+                        <li><strong>TensorFlow.js :</strong> Classification automatique des types de tickets</li>
+                        <li><strong>IndexedDB :</strong> Stockage local sécurisé de l'historique</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>📞 FAQ</h3>
+                    <div class="faq">
+                        <details>
+                            <summary>L'application peut-elle remplacer la validation officielle FDJ ?</summary>
+                            <p>Non, cette application est uniquement informative. Seule la FDJ peut valider officiellement un gain.</p>
+                        </details>
+                        <details>
+                            <summary>Mes données sont-elles sécurisées ?</summary>
+                            <p>Oui, toutes les analyses sont effectuées localement dans votre navigateur. Aucune donnée n'est envoyée sur internet.</p>
+                        </details>
+                        <details>
+                            <summary>Pourquoi la détection échoue parfois ?</summary>
+                            <p>Plusieurs raisons : éclairage insuffisant, ticket mal gratté, reflets, photo floue, ou type de jeu non encore supporté.</p>
+                        </details>
+                        <details>
+                            <summary>Comment améliorer la précision de détection ?</summary>
+                            <p>Suivez nos conseils : bon éclairage, ticket bien gratté, pas de reflets, photo nette.</p>
+                        </details>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2025 Gratt'Analyser - POC/Prototype à usage éducatif uniquement</p>
+            <p>Non affilié à la Française des Jeux (FDJ)</p>
+        </footer>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js"></script>
+    <script async src="https://docs.opencv.org/4.8.0/opencv.js" onload="onOpenCvReady();" type="text/javascript"></script>
+    <script type="module" src="/src/js/main.js"></script>
+</body>
+</html>
+
